@@ -5,6 +5,8 @@ Paste in a long URL, get back a short one. Visiting the short URL redirects you 
 
 Built as a learning project to practice Spring Boot's layered architecture (Controller → Service → Repository), JPA/ORM, and REST API design.
 
+<img width="1897" height="1025" alt="image" src="https://github.com/user-attachments/assets/4c3bc646-0d45-44ca-9a61-fcb4364ec66f" />
+
 ## Features
 
 - Shorten any valid `http(s)` URL
