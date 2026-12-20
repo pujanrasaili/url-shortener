@@ -1,0 +1,189 @@
+package com.pujan.urlshortener.controller;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.pujan.urlshortener.repository.UrlMappingRepository;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.MockMvc;
+
+import java.net.URI;
+import java.util.Map;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+@SpringBootTest(properties = {
+        "spring.datasource.url=jdbc:h2:mem:url_api_tests",
+        "spring.jpa.hibernate.ddl-auto=create-drop",
+        "spring.h2.console.enabled=false",
+        "spring.jpa.show-sql=false"
+})
+@AutoConfigureMockMvc
+class UrlControllerTest {
+
+    @Autowired
+    private MockMvc mvc;
+
+    @Autowired
+    private ObjectMapper objectMapper;
+
+    @Autowired
+    private UrlMappingRepository repository;
+
+    @BeforeEach
+    void resetDatabase() {
+        repository.deleteAll();
+    }
+
+    private String shorten(String url) throws Exception {
+        String body = objectMapper.writeValueAsString(
+                Map.of("longUrl", url)
+        );
+
+        String response = mvc.perform(post("/api/shorten")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.longUrl").value(url))
+                .andExpect(jsonPath("$.shortUrl").isString())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+
+        return objectMapper.readTree(response)
+                .get("shortUrl").asText();
+    }
+
+    @Test
+    void createsShortUrl() throws Exception {
+        String shortUrl = shorten("https://example.com/articles");
+
+        assertTrue(shortUrl.startsWith("http://localhost:8080/"));
+        assertEquals(1, repository.count());
+    }
+
+    @Test
+    void reusesExistingShortUrl() throws Exception {
+        String first = shorten("https://example.com");
+        String second = shorten("https://example.com");
+
+        assertEquals(first, second);
+        assertEquals(1, repository.count());
+    }
+
+    @Test
+    void generatesDifferentCodesForDifferentUrls() throws Exception {
+        String first = shorten("https://example.com/first");
+        String second = shorten("https://example.com/second");
+
+        assertNotEquals(first, second);
+        assertEquals(2, repository.count());
+    }
+
+    @Test
+    void redirectsToOriginalUrl() throws Exception {
+        String original = "https://example.com/articles?q=java#intro";
+        String path = URI.create(shorten(original)).getPath();
+
+        mvc.perform(get(path))
+                .andExpect(status().isFound())
+                .andExpect(header().string("Location", original));
+    }
+
+    @Test
+    void incrementsClickCountAfterRedirects() throws Exception {
+        String path = URI.create(
+                shorten("https://example.com")
+        ).getPath();
+
+        mvc.perform(get(path))
+                .andExpect(status().isFound());
+
+        mvc.perform(get(path))
+                .andExpect(status().isFound());
+
+        String code = path.substring(1);
+
+        assertEquals(2, repository.findByShortCode(code)
+                .orElseThrow().getClickCount());
+    }
+
+    @Test
+    void startsWithZeroClicks() throws Exception {
+        String path = URI.create(
+                shorten("https://example.com")
+        ).getPath();
+
+        assertEquals(0, repository.findByShortCode(path.substring(1))
+                .orElseThrow().getClickCount());
+    }
+
+    @Test
+    void returnsNotFoundForUnknownCode() throws Exception {
+        mvc.perform(get("/UnknownCode123"))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void rejectsMissingUrl() throws Exception {
+        mvc.perform(post("/api/shorten")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isBadRequest());
+
+        assertEquals(0, repository.count());
+    }
+
+    @Test
+    void rejectsBlankUrl() throws Exception {
+        mvc.perform(post("/api/shorten")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"longUrl\":\" \"}"))
+                .andExpect(status().isBadRequest());
+
+        assertEquals(0, repository.count());
+    }
+
+    @Test
+    void rejectsUnsupportedScheme() throws Exception {
+        mvc.perform(post("/api/shorten")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"longUrl\":\"ftp://example.com\"}"))
+                .andExpect(status().isBadRequest());
+
+        assertEquals(0, repository.count());
+    }
+
+    @Test
+    void rejectsMalformedJson() throws Exception {
+        mvc.perform(post("/api/shorten")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{broken"))
+                .andExpect(status().isBadRequest());
+
+        assertEquals(0, repository.count());
+    }
+
+    @Test
+    void rejectsOversizedUrl() throws Exception {
+        String original = "https://example.com/" + "a".repeat(2048);
+
+        String body = objectMapper.writeValueAsString(
+                Map.of("longUrl", original)
+        );
+
+        mvc.perform(post("/api/shorten")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isBadRequest());
+
+        assertEquals(0, repository.count());
+    }
+}
