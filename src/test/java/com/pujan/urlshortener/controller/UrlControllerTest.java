@@ -255,6 +255,33 @@ class UrlControllerTest {
     }
 
     @Test
+    void servesFrontendPage() throws Exception {
+        mvc.perform(get("/"))
+                .andExpect(status().isOk());
+
+        mvc.perform(get("/index.html"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(
+                        org.hamcrest.Matchers.containsString("shorten-form")));
+    }
+
+    @Test
+    void servesFrontendStylesheet() throws Exception {
+        mvc.perform(get("/styles.css"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(
+                        org.hamcrest.Matchers.containsString(".card")));
+    }
+
+    @Test
+    void servesFrontendJavaScript() throws Exception {
+        mvc.perform(get("/app.js"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(
+                        org.hamcrest.Matchers.containsString("/api/shorten")));
+    }
+
+    @Test
     void startsWithZeroClicks() throws Exception {
         String path = URI.create(
                 shorten("https://example.com")
