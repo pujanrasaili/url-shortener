@@ -194,6 +194,67 @@ class UrlControllerTest {
     }
 
     @Test
+    void returnsStructuredValidationError() throws Exception {
+        mvc.perform(post("/api/shorten")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentTypeCompatibleWith(
+                        MediaType.APPLICATION_JSON))
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
+                .andExpect(jsonPath("$.message")
+                        .value("Request validation failed."))
+                .andExpect(jsonPath("$.details").isNotEmpty());
+    }
+
+    @Test
+    void returnsStructuredMalformedJsonError() throws Exception {
+        mvc.perform(post("/api/shorten")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{broken"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code")
+                        .value("INVALID_REQUEST_BODY"))
+                .andExpect(jsonPath("$.message")
+                        .value("Request body must contain valid JSON."))
+                .andExpect(jsonPath("$.details").isEmpty());
+    }
+
+    @Test
+    void returnsStructuredNotFoundError() throws Exception {
+        mvc.perform(get("/MissingUrl999"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("URL_NOT_FOUND"))
+                .andExpect(jsonPath("$.message")
+                        .value("The requested short URL was not found."))
+                .andExpect(jsonPath("$.details").isEmpty());
+    }
+
+    @Test
+    void rejectsJsonArrayRequestBodies() throws Exception {
+        mvc.perform(post("/api/shorten")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("[]"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code")
+                        .value("INVALID_REQUEST_BODY"));
+
+        assertEquals(0, repository.count());
+    }
+
+    @Test
+    void rejectsObjectInsteadOfUrlString() throws Exception {
+        mvc.perform(post("/api/shorten")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("longUrl", Map.of()))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code")
+                        .value("INVALID_REQUEST_BODY"));
+
+        assertEquals(0, repository.count());
+    }
+
+    @Test
     void startsWithZeroClicks() throws Exception {
         String path = URI.create(
                 shorten("https://example.com")
