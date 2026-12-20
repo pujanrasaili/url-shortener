@@ -1,13 +1,13 @@
 package com.pujan.urlshortener.controller;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import com.pujan.urlshortener.repository.UrlMappingRepository;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
@@ -35,7 +35,7 @@ class UrlControllerTest {
     private MockMvc mvc;
 
     @Autowired
-    private ObjectMapper objectMapper;
+    private JsonMapper objectMapper;
 
     @Autowired
     private UrlMappingRepository repository;
@@ -61,7 +61,7 @@ class UrlControllerTest {
                 .getContentAsString();
 
         return objectMapper.readTree(response)
-                .get("shortUrl").asText();
+                .get("shortUrl").asString();
     }
 
     @Test
