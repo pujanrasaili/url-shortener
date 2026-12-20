@@ -98,6 +98,66 @@ class UrlCreationTest {
     }
 
     @Test
+    void reusesOneMappingForConcurrentIdenticalUrls() throws Exception {
+        int requests = 12;
+        String url = "https://example.com/shared";
+
+        ExecutorService executor = Executors.newFixedThreadPool(requests);
+        CountDownLatch ready = new CountDownLatch(requests);
+        CountDownLatch start = new CountDownLatch(1);
+
+        try {
+            List<Future<UrlMapping>> futures = new ArrayList<>();
+
+            for (int i = 0; i < requests; i++) {
+                futures.add(executor.submit(() -> {
+                    ready.countDown();
+                    start.await();
+                    return service.shorten(url);
+                }));
+            }
+
+            assertTrue(ready.await(10, TimeUnit.SECONDS));
+            start.countDown();
+
+            Set<String> codes = new HashSet<>();
+            Set<Long> identifiers = new HashSet<>();
+
+            for (Future<UrlMapping> future : futures) {
+                UrlMapping mapping = future.get(20, TimeUnit.SECONDS);
+
+                codes.add(mapping.getShortCode());
+                identifiers.add(mapping.getId());
+            }
+
+            assertEquals(1, codes.size());
+            assertEquals(1, identifiers.size());
+            assertEquals(1, repository.count());
+
+        } finally {
+            start.countDown();
+            executor.shutdownNow();
+            executor.awaitTermination(10, TimeUnit.SECONDS);
+        }
+    }
+
+    @Test
+    void preservesCaseSensitiveUrlPaths() {
+        UrlMapping lowercase = service.shorten(
+                "https://example.com/article"
+        );
+
+        UrlMapping uppercase = service.shorten(
+                "https://example.com/Article"
+        );
+
+        assertNotEquals(lowercase.getShortCode(),
+                uppercase.getShortCode());
+
+        assertEquals(2, repository.count());
+    }
+
+    @Test
     void rollsBackWhenFinalCodeCannotBeSaved() {
         jdbc.execute("""
                 ALTER TABLE url_mapping
