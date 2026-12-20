@@ -4,9 +4,11 @@ import com.pujan.urlshortener.model.UrlMapping;
 import com.pujan.urlshortener.repository.UrlMappingRepository;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.NoSuchElementException;
 import java.util.Optional;
+import java.util.UUID;
 
 @Service
 public class UrlShortenerService {
@@ -20,6 +22,7 @@ public class UrlShortenerService {
         this.repository = repository;
     }
 
+    @Transactional
     public UrlMapping shorten(String longUrl) {
         // If this long URL was already shortened before, just return the existing mapping.
         Optional<UrlMapping> existing = repository.findByLongUrl(longUrl);
@@ -31,7 +34,8 @@ public class UrlShortenerService {
         // then Base62-encode that id into the short code and save again.
         UrlMapping mapping = new UrlMapping();
         mapping.setLongUrl(longUrl);
-        mapping.setShortCode("TEMP"); // placeholder to satisfy the not-null/unique constraint
+        mapping.setShortCode("_" + UUID.randomUUID().toString()
+                .replace("-", "").substring(0, 19));
         UrlMapping saved = repository.save(mapping);
 
         String shortCode = Base62Encoder.encode(saved.getId());
