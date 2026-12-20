@@ -14,6 +14,9 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import java.net.URI;
 import java.util.Map;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.*;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
@@ -112,6 +115,81 @@ class UrlControllerTest {
         String code = path.substring(1);
 
         assertEquals(2, repository.findByShortCode(code)
+                .orElseThrow().getClickCount());
+    }
+
+    @Test
+    void countsEveryConcurrentRedirect() throws Exception {
+        String path = URI.create(
+                shorten("https://example.com/concurrent-clicks")
+        ).getPath();
+
+        int requests = 24;
+
+        ExecutorService executor = Executors.newFixedThreadPool(8);
+        CountDownLatch start = new CountDownLatch(1);
+
+        try {
+            List<Future<Integer>> futures = new ArrayList<>();
+
+            for (int i = 0; i < requests; i++) {
+                futures.add(executor.submit(() -> {
+                    start.await();
+
+                    return mvc.perform(get(path))
+                            .andReturn()
+                            .getResponse()
+                            .getStatus();
+                }));
+            }
+
+            start.countDown();
+
+            for (Future<Integer> future : futures) {
+                assertEquals(302, future.get(20, TimeUnit.SECONDS));
+            }
+
+            assertEquals(requests,
+                    repository.findByShortCode(path.substring(1))
+                            .orElseThrow().getClickCount());
+
+        } finally {
+            start.countDown();
+            executor.shutdownNow();
+            executor.awaitTermination(10, TimeUnit.SECONDS);
+        }
+    }
+
+    @Test
+    void incrementsOnlyRequestedUrl() throws Exception {
+        String first = URI.create(
+                shorten("https://example.com/first")
+        ).getPath();
+
+        String second = URI.create(
+                shorten("https://example.com/second")
+        ).getPath();
+
+        mvc.perform(get(first))
+                .andExpect(status().isFound());
+
+        assertEquals(1, repository.findByShortCode(first.substring(1))
+                .orElseThrow().getClickCount());
+
+        assertEquals(0, repository.findByShortCode(second.substring(1))
+                .orElseThrow().getClickCount());
+    }
+
+    @Test
+    void unknownCodeDoesNotChangeExistingCounts() throws Exception {
+        String path = URI.create(
+                shorten("https://example.com")
+        ).getPath();
+
+        mvc.perform(get("/UnknownCode123"))
+                .andExpect(status().isNotFound());
+
+        assertEquals(0, repository.findByShortCode(path.substring(1))
                 .orElseThrow().getClickCount());
     }
 

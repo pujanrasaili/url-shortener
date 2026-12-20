@@ -6,6 +6,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.util.Arrays;
@@ -68,12 +69,18 @@ public class UrlShortenerService {
         return repository.save(saved);
     }
 
+    @Transactional
     public UrlMapping resolve(String shortCode) {
-        UrlMapping mapping = repository.findByShortCode(shortCode)
-                .orElseThrow(() -> new NoSuchElementException("No URL found for code: " + shortCode));
+        int updated = repository.incrementClickCount(shortCode);
 
-        mapping.setClickCount(mapping.getClickCount() + 1);
-        return repository.save(mapping);
+        if (updated == 0) {
+            throw new NoSuchElementException(
+                    "No URL found for code: " + shortCode);
+        }
+
+        return repository.findByShortCode(shortCode)
+                .orElseThrow(() -> new NoSuchElementException(
+                        "No URL found for code: " + shortCode));
     }
 
     public String buildShortUrl(String shortCode) {
