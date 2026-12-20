@@ -13,7 +13,7 @@
 
     <groupId>com.pujan</groupId>
     <artifactId>url-shortener</artifactId>
-    <version>0.0.1-SNAPSHOT</version>
+    <version>1.0.0</version>
     <name>url-shortener</name>
     <description>A simple URL Shortener built with Spring Boot</description>
 

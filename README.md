@@ -1,118 +1,109 @@
 # URL Shortener
 
-A simple URL shortener REST API built with **Spring Boot**, **Spring Data JPA**, and **H2/MySQL**.
-Paste in a long URL, get back a short one. Visiting the short URL redirects you to the original.
+[![Java CI](https://github.com/pujanrasaili/url-shortener/actions/workflows/java-ci.yml/badge.svg)](https://github.com/pujanrasaili/url-shortener/actions/workflows/java-ci.yml)
 
-Built as a learning project to practice Spring Boot's layered architecture (Controller → Service → Repository), JPA/ORM, and REST API design.
-
-## Screenshot
-
-<img width="1897" height="1025" alt="image" src="https://github.com/user-attachments/assets/4c3bc646-0d45-44ca-9a61-fcb4364ec66f" />
+A URL shortening application built with Spring Boot, Spring Data JPA and H2.
 
 ## Features
 
-- Shorten any valid `http(s)` URL
-- Redirects short URL → original URL
-- Returns the existing short code if a URL was already shortened before (no duplicates)
-- Tracks click count per short URL
-- Simple web UI to test it in the browser
-- Swappable database: H2 (in-memory, zero setup) for development, MySQL for production
+- Shorten valid HTTP and HTTPS URLs.
+- Redirect short links to their original destinations.
+- Base62 short code generation.
+- Duplicate URL prevention within a single application instance.
+- Atomic redirect click counting.
+- Structured REST API error responses.
+- Responsive web interface with clipboard functionality.
 
 ## Tech Stack
 
-- Java 17
-- Spring Boot 3
-- Spring Data JPA / Hibernate
-- H2 (dev) / MySQL (prod)
+- Java 17+
+- Spring Boot 4.2.1
+- Spring Data JPA and Hibernate
+- H2 Database
 - Maven
-- Lombok
-
-## Project Structure
-
-```
-src/main/java/com/pujan/urlshortener/
-├── model/          # UrlMapping JPA entity
-├── repository/     # Spring Data JPA repository
-├── service/        # Business logic + Base62 short-code generator
-├── controller/      # REST endpoints
-└── dto/             # Request/response objects
-```
+- HTML, CSS and JavaScript
+- JUnit and Spring Boot Test
+- GitHub Actions
 
 ## Getting Started
 
-### Prerequisites
-- Java 17+
-- Maven (or use the included `mvnw` wrapper, if you add one)
+Prerequisites: JDK 17 or later and Maven.
 
-### Run locally (H2, default — no setup needed)
+    git clone https://github.com/pujanrasaili/url-shortener.git
+    cd url-shortener
+    mvn spring-boot:run
 
-```bash
-git clone https://github.com/pujanrasaili/url-shortener.git
-cd url-shortener
-mvn spring-boot:run
-```
+Open http://localhost:8080 in your browser.
 
-The app starts at `http://localhost:8080`. Open that URL in your browser to use the simple UI,
-or use the API directly (see below).
+## Build and Run
 
-H2 console (to inspect the DB while it runs): `http://localhost:8080/h2-console`
-JDBC URL: `jdbc:h2:mem:urldb`, user: `sa`, no password.
-
-### Switching to MySQL
-
-1. Create a database: `CREATE DATABASE urlshortener;`
-2. In `src/main/resources/application.properties`, comment out the H2 lines and uncomment the MySQL lines
-3. Update the MySQL username/password to match your local setup
-4. Run again with `mvn spring-boot:run`
+    mvn clean verify
+    java -jar target/url-shortener-1.0.0.jar
 
 ## API Reference
 
 ### Shorten a URL
 
-```
-POST /api/shorten
-Content-Type: application/json
+    POST /api/shorten
+    Content-Type: application/json
 
-{
-  "longUrl": "https://example.com/some/very/long/path"
-}
-```
+Request:
 
-**Response**
-```json
-{
-  "shortUrl": "http://localhost:8080/1B",
-  "longUrl": "https://example.com/some/very/long/path",
-  "clickCount": 0
-}
-```
+    {
+      "longUrl": "https://example.com/products/example"
+    }
 
-### Visit a short URL
+Example response:
 
-```
-GET /{shortCode}
-```
+    {
+      "shortUrl": "http://localhost:8080/1",
+      "longUrl": "https://example.com/products/example",
+      "clickCount": 0
+    }
 
-Responds with a `302` redirect to the original long URL, and increments its click count.
+### Redirect
 
-## Example with curl
+    GET /{shortCode}
 
-```bash
-curl -X POST http://localhost:8080/api/shorten \
-  -H "Content-Type: application/json" \
-  -d '{"longUrl": "https://github.com/pujanrasaili"}'
-```
+Returns an HTTP 302 redirect and increments the click counter.
 
-## Future Improvements
+## Architecture
 
-- [ ] Custom aliases (choose your own short code)
-- [ ] Link expiry dates
-- [ ] QR code generation per short link
-- [ ] Basic analytics dashboard (clicks over time)
-- [ ] Rate limiting
-- [ ] User accounts to manage your own links
+- Controller: HTTP endpoints.
+- DTO: Request and response objects.
+- Service: Business logic.
+- Repository: Database access.
+- Model: JPA database entity.
+
+## Testing
+
+    mvn clean verify
+
+The project includes 74 automated tests covering URL validation,
+Base62 encoding, REST endpoints, concurrent requests,
+transaction rollback and application configuration.
+
+GitHub Actions automates builds and tests on Windows and Linux
+using Java 17 and Java 25.
+
+## Limitations
+
+- In-memory database records are lost after restart.
+- Duplicate prevention is designed for a single application instance.
+- Short codes are predictable.
+- Click counts represent requests, not unique visitors.
+- URL validation does not guarantee destination safety.
+- Authentication and rate limiting are not implemented.
+
+Designed for local development and demonstration, not unrestricted
+public deployment.
+
+## Release History
+
+See [CHANGELOG.md](CHANGELOG.md).
 
 ## Author
 
-**Pujan Rasaili** — Software Engineering student
-GitHub: [@pujanrasaili](https://github.com/pujanrasaili)
+Pujan Rasaili
+
+GitHub: https://github.com/pujanrasaili
